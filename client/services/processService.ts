@@ -7,15 +7,17 @@ import * as Utils from "@client/utils/index";
 export class ProcessService
 {
     private process: cp.ChildProcess | undefined = undefined;
-    private exitEmitter = new vscode.EventEmitter<void>();
-    private outputEmitter = new vscode.EventEmitter<string>();
+    private exitEmitter: vscode.EventEmitter<void> = new vscode.EventEmitter<void>();
+    private outputEmitter: vscode.EventEmitter<string> = new vscode.EventEmitter<string>();
 
-    public readonly onProcessExit = this.exitEmitter.event;
-    public readonly onOutput = this.outputEmitter.event;
+    public readonly onProcessExit: vscode.Event<void> = this.exitEmitter.event;
+    public readonly onOutput: vscode.Event<string> = this.outputEmitter.event;
 
-    public async Spawn(): Promise<void>
+    private readonly _killCommand: NodeJS.Signals = "SIGTERM";
+
+    public Spawn(): void
     {
-        if (!Config.WorkspaceConfig.sdkPath || this.process !== undefined)
+        if (!Config.WorkspaceConfig.sdkPath || this.process)
         {
             return;
         }
@@ -41,73 +43,55 @@ export class ProcessService
         }
     }
 
-    public Stop(): Promise<void>
+    public Stop(): void
     {
-        return new Promise((resolve): void => {
-            if (!this.process)
-            {
-                resolve();
-                return;
-            }
+        if (!this.process)
+        {
+            return;
+        }
 
-            const sub = this.onProcessExit((): void => {
-                sub.dispose();
-                resolve();
-            });
-
-            this.process.kill("SIGTERM");
-        });
+        this.process.kill(this._killCommand);
     }
 
-    public async Reload(): Promise<void>
+    public Reload(): void
     {
-        await this.Stop();
-        await this.Spawn();
+        this.Stop();
+        this.Spawn();
     }
 
-    private async OnStart(): Promise<void>
+    private OnStart(): void
     {
-        return new Promise((resolve): void => {
-            Utils.Logger.logMessage("Connection Opened");
-
-            resolve();
-        });
+        Utils.Logger.logMessage("Connection Opened");
     }
 
-    private async OnClose(code: number | null, signal: NodeJS.Signals | null): Promise<void>
+    private OnClose(code: number | null, signal: NodeJS.Signals | null): void
     {
-        return new Promise((resolve): void => {
-            Utils.Logger.logMessage(code !== null ? `Connection closed with code: ${code}` : `Connection closed via signal: ${signal ?? "unknown"}`);
+        Utils.Logger.logMessage(code !== null ? `Connection closed with code: ${code}` : `Connection closed via signal: ${signal ?? "unknown"}`);
 
-            this.process = undefined;
-            this.exitEmitter.fire();
-            resolve();
-        });
+        this.process = undefined;
+        this.exitEmitter.fire();
     }
 
-    private async OnError(err: Error): Promise<void>
+    private OnError(err: Error): void
     {
-        return new Promise((resolve): void => {
-            Utils.Logger.logMessage(`Connection ran into an error: ${err.message}`);
+        Utils.Logger.logError(`Connection ran into an error: ${err.message}`);
 
-            this.process = undefined;
-            this.exitEmitter.fire();
-            resolve();
-        });
+        this.process = undefined;
+        this.exitEmitter.fire();
     }
 
     private SetupListeners(): void
     {
-        this.process!.stdout?.on("data", (data: Buffer): void => {
-            this.outputEmitter.fire(data.toString());
-        });
+        if (!this.process)
+        {
+            return;
+        }
 
-        this.process!.stderr?.on("data", (data: Buffer): void => {
-            this.outputEmitter.fire(data.toString());
-        });
+        this.process.once("spawn", (): void => this.OnStart());
+        this.process.once("close", (code: number | null, signal: NodeJS.Signals): void => this.OnClose(code, signal));
+        this.process.once("error", (err: Error): void => this.OnError(err));
 
-        this.process!.once("spawn", (): Promise<void> => this.OnStart());
-        this.process!.once("close", (err, signal): Promise<void> => this.OnClose(err, signal));
-        this.process!.once("error", (err): Promise<void> => this.OnError(err));
+        this.process.stdout!.on("data", (data: Buffer): void => this.outputEmitter.fire(data.toString()));
+        this.process.stderr!.on("data", (data: Buffer): void => this.outputEmitter.fire(data.toString()));
     }
 }

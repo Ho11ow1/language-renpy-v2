@@ -13,12 +13,12 @@ export class ContextMenu
     public static getDisposables(): vscode.Disposable[]
     {
         return [
-            vscode.commands.registerCommand("renpy.toUpper", ContextMenu.toUpper.bind(ContextMenu)),
-            vscode.commands.registerCommand("renpy.toLower", ContextMenu.toLower.bind(ContextMenu)),
-            vscode.commands.registerCommand("renpy.addItalic", ContextMenu.addItalic.bind(ContextMenu)),
-            vscode.commands.registerCommand("renpy.addBold", ContextMenu.addBold.bind(ContextMenu)),
-            vscode.commands.registerCommand("renpy.addColor", ContextMenu.addColor.bind(ContextMenu)),
-            vscode.commands.registerCommand("renpy.addCPS", ContextMenu.addCPS.bind(ContextMenu))
+            vscode.commands.registerCommand("renpy.toUpper", (): void => this.toUpper()),
+            vscode.commands.registerCommand("renpy.toLower", (): void => this.toLower()),
+            vscode.commands.registerCommand("renpy.addItalic", (): void => this.addItalic()),
+            vscode.commands.registerCommand("renpy.addBold", (): void => this.addBold()),
+            vscode.commands.registerCommand("renpy.addColor", (): Promise<void> => this.addColor()),
+            vscode.commands.registerCommand("renpy.addCPS", (): Promise<void> => this.addCPS())
         ];
     }
 
@@ -138,10 +138,10 @@ export class Utility
     public static getDisposables(): vscode.Disposable[]
     {
         return [
-            vscode.commands.registerCommand("renpy.clearRpyc", Utility.clearRpyc.bind(Utility)),
-            vscode.commands.registerCommand("renpy.deletePersistent", Utility.deletePersistent.bind(Utility)),
-            vscode.commands.registerCommand("renpy.deleteSaves", Utility.deleteSaves.bind(Utility)),
-            vscode.commands.registerCommand("renpy.lint", Utility.lint.bind(Utility))
+            vscode.commands.registerCommand("renpy.clearRpyc", (): Promise<void> => this.clearRpyc()),
+            vscode.commands.registerCommand("renpy.deletePersistent", (): Promise<void> => this.deletePersistent()),
+            vscode.commands.registerCommand("renpy.deleteSaves", (): Promise<void> => this.deleteSaves()),
+            vscode.commands.registerCommand("renpy.lint", (): Promise<void> => this.lint())
         ];
     }
 
@@ -231,7 +231,7 @@ export class Utility
         const exe = path.join(Config.WorkspaceConfig.sdkPath, process.platform === "win32" ? "renpy.exe" : "renpy.sh");
         try
         {
-            cp.execFile(exe, [root.fsPath, "lint", ...Config.WorkspaceConfig.lintArgs], { cwd: Config.WorkspaceConfig.sdkPath }, (err: cp.ExecFileException | null, stdout: string, stderr: string) => {
+            cp.execFile(exe, [root.fsPath, "lint", ...Config.WorkspaceConfig.lintArgs], { cwd: Config.WorkspaceConfig.sdkPath }, (err: cp.ExecFileException | null, stdout: string, stderr: string): void => {
                 if (err !== null)
                 {
                     Utils.Logger.logError(`Lint error: ${err.message}`);
@@ -272,7 +272,7 @@ export class Utility
     {
         if (Config.WorkspaceConfig.fsSaveDirectory === undefined)
         {
-            Utils.Logger.logMessage(`SaveDir = undefined`);
+            Utils.Logger.logMessage("SaveDir = undefined");
 
             return;
         }

@@ -226,7 +226,15 @@ function getClientOptions(): lspc.LanguageClientOptions
             supportThemeIcons: true,
             supportHtml: true
         },
-        middleware: getMiddleware()
+        middleware: getMiddleware(),
+        errorHandler: {
+            error: (): lspc.ErrorHandlerResult | Promise<lspc.ErrorHandlerResult> => ({
+                action: lspc.ErrorAction.Continue
+            }),
+            closed: (): lspc.CloseHandlerResult | Promise<lspc.CloseHandlerResult> => ({
+                action: lspc.CloseAction.Restart
+            })
+        }
     };
 }
 

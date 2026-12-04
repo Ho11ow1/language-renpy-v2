@@ -6,16 +6,11 @@ import * as Config from "@client/config/index";
 
 export class DebugAdapterFactory implements vscode.DebugAdapterDescriptorFactory
 {
+    private static isRunning: boolean = false;
+
     public createDebugAdapterDescriptor(session: vscode.DebugSession): vscode.ProviderResult<vscode.DebugAdapterDescriptor>
     {
-        if (Config.WorkspaceConfig.debuggerEnabled)
-        {
-            return new vscode.DebugAdapterInlineImplementation(new DebugAdapter());
-        }
-        else
-        {
-            return undefined;
-        }
+        return Config.WorkspaceConfig.debuggerEnabled ? new vscode.DebugAdapterInlineImplementation(new DebugAdapter()) : undefined;
     }
 
     public getDisposable(): vscode.Disposable
@@ -25,34 +20,43 @@ export class DebugAdapterFactory implements vscode.DebugAdapterDescriptorFactory
 
     public static getDebugCommandDisposable(): vscode.Disposable
     {
-        return vscode.commands.registerCommand("renpy.processRun", this.debugCommandCallback);
+        return vscode.commands.registerCommand("renpy.processRun", (): Promise<void> => this.debugCommandCallback());
     }
 
     private static async debugCommandCallback(): Promise<void>
     {
         if (!Config.WorkspaceConfig.debuggerEnabled)
         {
-            vscode.window.showWarningMessage("Ren'Py v2 debugger is disabled.", "Open Settings").then((selection): void => {
-                if (selection === "Open Settings")
-                {
-                    vscode.commands.executeCommand("workbench.action.openSettings", "renpy.debuggerEnabled");
-                }
-            });
+            const arg = await vscode.window.showWarningMessage("Ren'Py v2 debugger is disabled.", "Open Settings");
+            if (arg === "Open Settings")
+            {
+                await vscode.commands.executeCommand("workbench.action.openSettings", "renpy.debuggerEnabled");
+            }
 
             return;
         }
-        if (vscode.debug.activeDebugSession?.type === "renpy")
+
+        if (this.isRunning || vscode.debug.activeDebugSession?.type === "renpy")
         {
             return;
         }
 
-        await vscode.debug.startDebugging(vscode.workspace.workspaceFolders?.[0], {
-            type: "renpy",
-            request: "launch",
-            name: "Ren'Py",
-            noDebug: false,
-            internalConsoleOptions: "openOnSessionStart"
-        });
+        this.isRunning = true;
+
+        try
+        {
+            await vscode.debug.startDebugging(vscode.workspace.workspaceFolders?.[0], {
+                type: "renpy",
+                request: "launch",
+                name: "Ren'Py",
+                noDebug: false,
+                internalConsoleOptions: "openOnSessionStart"
+            });
+        }
+        finally
+        {
+            this.isRunning = false;
+        }
     }
 }
 
@@ -131,11 +135,11 @@ export class DebugAdapter implements vscode.DebugAdapter
         this.sendEvent("initialized");
     }
 
-    private async onLaunch(req: DebugProtocol.Request): Promise<void>
+    private onLaunch(req: DebugProtocol.Request): void
     {
         try
         {
-            await this._processService.Spawn();
+            this._processService.Spawn();
 
             this.sendResponse(req);
         }
@@ -145,13 +149,13 @@ export class DebugAdapter implements vscode.DebugAdapter
         }
     }
 
-    private async onRestart(req: DebugProtocol.Request): Promise<void>
+    private onRestart(req: DebugProtocol.Request): void
     {
         this.suppressExit = true;
 
         try
         {
-            await this._processService.Reload();
+            this._processService.Reload();
             this.sendResponse(req);
         }
         catch (ex)
@@ -164,9 +168,9 @@ export class DebugAdapter implements vscode.DebugAdapter
         }
     }
 
-    private async onStop(req: DebugProtocol.Request): Promise<void>
+    private onStop(req: DebugProtocol.Request): void
     {
-        await this._processService.Stop();
+        this._processService.Stop();
 
         this.sendResponse(req);
         this.sendTerminated();
@@ -185,43 +189,54 @@ export class DebugAdapter implements vscode.DebugAdapter
 
     private sendResponse(req: DebugProtocol.Request, body: any = {}): void
     {
-        const response: DebugProtocol.Response = {
-            seq: this.seq++,
-            type: "response",
-            request_seq: req.seq,
-            success: true,
-            command: req.command,
-            body
-        };
-
-        this._messageEmitter.fire(response);
+        this._messageEmitter.fire(this.createResponse(req, body, true));
     }
 
     private sendErrorResponse(req: DebugProtocol.Request, message: string): void
     {
-        Utils.Logger.logDebug(message);
-
-        const response: DebugProtocol.Response = {
-            seq: this.seq++,
-            type: "response",
-            request_seq: req.seq,
-            success: false,
-            command: req.command,
-            message
-        };
-
-        this._messageEmitter.fire(response);
+        this._messageEmitter.fire(this.createResponse(req, message, false));
     }
 
-    private sendEvent(name: string, body: any = {}): void
+    private sendEvent(eventName: string, body: any = {}): void
     {
-        const evt: DebugProtocol.Event = {
-            seq: this.seq++,
-            type: "event",
-            event: name,
-            body
-        };
+        this._messageEmitter.fire(this.createResponse(eventName, body));
+    }
 
-        this._messageEmitter.fire(evt);
+    private createResponse(req: DebugProtocol.Request | string, message: string | any, success: boolean = false): DebugProtocol.Event | DebugProtocol.Response
+    {
+        if (typeof req === "string")
+        {
+            return {
+                seq: this.seq++,
+                type: "event",
+                event: req,
+                body: message
+            };
+        }
+        else
+        {
+            if (success)
+            {
+                return {
+                    seq: this.seq++,
+                    type: "response",
+                    request_seq: req.seq,
+                    success: true,
+                    command: req.command,
+                    body: message
+                };
+            }
+            else
+            {
+                return {
+                    seq: this.seq++,
+                    type: "response",
+                    request_seq: req.seq,
+                    success: false,
+                    command: req.command,
+                    message
+                };
+            }
+        }
     }
 }
