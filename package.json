@@ -218,7 +218,7 @@
             },
             {
                 "command": "renpy.lint",
-                "title": "Run the builtin Ren;Py linter with all flags",
+                "title": "Run the builtin Ren'Py linter",
                 "category": "Renpy-v2"
             }
         ],

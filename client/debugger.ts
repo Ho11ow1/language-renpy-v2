@@ -45,13 +45,18 @@ export class DebugAdapterFactory implements vscode.DebugAdapterDescriptorFactory
 
         try
         {
-            await vscode.debug.startDebugging(vscode.workspace.workspaceFolders?.[0], {
+            const success = await vscode.debug.startDebugging(vscode.workspace.workspaceFolders?.[0], {
                 type: "renpy",
                 request: "launch",
                 name: "Ren'Py",
                 noDebug: false,
                 internalConsoleOptions: "openOnSessionStart"
             });
+
+            if (!success)
+            {
+                Utils.Logger.logError("Failed to start debugger");
+            }
         }
         finally
         {

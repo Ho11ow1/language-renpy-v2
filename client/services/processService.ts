@@ -68,6 +68,11 @@ export class ProcessService
     {
         Utils.Logger.logMessage(code !== null ? `Connection closed with code: ${code}` : `Connection closed via signal: ${signal ?? "unknown"}`);
 
+        if (code !== 0 || signal !== null)
+        {
+            Utils.Logger.logError("Connection terminated unexpectedly.");
+        }
+
         this.process = undefined;
         this.exitEmitter.fire();
     }
