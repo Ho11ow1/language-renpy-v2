@@ -1,7 +1,6 @@
-import * as Interfaces from "@server/interfaces/index";
 import * as lsps from "vscode-languageserver/node";
 
-export class Node implements Interfaces.INode
+export class Node
 {
     public Name: string;
     public Detail: string;

@@ -6,16 +6,9 @@ export class LabelNode extends Models.Node
     public Menus: Models.MenuNode[] = [];
     public LocalLabels: Models.LabelNode[] = [];
 
-    public addMenu(menu: Models.MenuNode | Models.MenuNode[]): void
+    public addMenu(menu: Models.MenuNode): void
     {
-        if (Array.isArray(menu))
-        {
-            this.Menus.push(...menu);
-        }
-        else
-        {
-            this.Menus.push(menu);
-        }
+        this.Menus.push(menu);
     }
 
     public addLocalLabel(label: Models.LabelNode): void
@@ -29,7 +22,11 @@ export class LabelNode extends Models.Node
 
         if (this.Menus.length > 0)
         {
-            symbol.children = this.Menus.map((menu): lsps.DocumentSymbol => menu.toDocumentSymbol());
+            symbol.children?.push(...this.Menus.map((menu): lsps.DocumentSymbol => menu.toDocumentSymbol()));
+        }
+        if (this.LocalLabels.length > 0)
+        {
+            symbol.children?.push(...this.LocalLabels.map((label): lsps.DocumentSymbol => label.toDocumentSymbol()));
         }
 
         return symbol;

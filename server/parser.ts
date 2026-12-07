@@ -30,16 +30,9 @@ export class Parser
 
     public static parseDocumentDeclarations(tokens: Models.Token[], document: TextDocument): void
     {
-        const parser = new Parser(tokens, document);
+        const parser = new Parser(tokens.filter((token: Models.Token) => token.Type !== Models.TokenType.COMMENT), document);
 
         parser.pass1();
-    }
-
-    public static parseComments(tokens: Models.Token[], document: TextDocument): void
-    {
-        const parser = new Parser(tokens, document);
-
-        parser.passComments();
     }
 
     public static parseDocumentReferences(tokens: Models.Token[], document: TextDocument): void
@@ -65,23 +58,6 @@ export class Parser
         // {
         //     this.parseReferences();
         // }
-    }
-
-    private passComments(): void
-    {
-        while (!this.isEOF())
-        {
-            const token = this.advance();
-            if (token.Type !== Models.TokenType.COMMENT)
-            {
-                continue;
-            }
-
-            switch (token.Value)
-            {
-
-            }
-        }
     }
 
     private parseDefinition(): void
@@ -146,6 +122,7 @@ export class Parser
     }
 
     // #region DEFINITION
+    // TODO: Handle no-indent labels somehow
     private parseLabelDef(token: Models.Token): void
     {
         if (this.prev() && this.prev().Type === Models.TokenType.INDENT && !this.isInScope(Models.ScopeType.LABEL))
@@ -442,6 +419,8 @@ export class Parser
         {
             this.pushDiagnostic(Models.ErrorCode.ERR_ASSIGNMENT_EXPECTED, assign.Range, undefined, "Expected value");
         }
+        
+        // TODO: Create VariableNode for storage
 
         const txt = this.currentDocument.getText({
             start: nameParts[0].Range.start,
@@ -510,7 +489,7 @@ export class Parser
             //  Is it a bad approach? Absolutely
             //  Does it work for now? Yes, yes it does
             //
-            parts.map((p) => p.Value).join(" ").replace("- ", "-"),
+            parts.map((p): string => p.Value).join(" ").replace("- ", "-"),
             this.currentDocument.getText(declarationRange),
             declarationRange,
             declarationRange,
@@ -535,7 +514,7 @@ export class Parser
             Node: init
         });
 
-        Utils.Logger.logDebug(parts.map((p) => p.Value).join(" "));
+        Utils.Logger.logDebug(parts.map((p): string => p.Value).join(" "));
     }
 
     private parseClassDef(token: Models.Token, scopeKind: Models.ScopeType): void
@@ -566,7 +545,7 @@ export class Parser
                 this.advance();
             }
         }
-        
+
         const colon = this.advanceIfExpected(Models.TokenType.COLON);
         if (!colon)
         {
@@ -574,11 +553,19 @@ export class Parser
 
             return;
         }
-        //
-        //  TODO: Get First
-        //
 
-        Utils.Logger.logDebug(`class ${name.Value} | ${inheritance.map((e) => e === "," ? ", " : e).join("")}`);
+        
+        // TODO: Create ClassNode
+        
+        const first = this.getFirstIndentedToken();
+        if (!first)
+        {
+            this.pushDiagnostic(Models.ErrorCode.ERR_NON_EMPTY_BLOCK_EXPECTED, lsps.Range.create(this.peek().Range.start, this.peek().Range.end));
+
+            return;
+        }
+
+        Utils.Logger.logDebug(`class ${name.Value} | ${inheritance.map((e): string => e === "," ? ", " : e).join("")}`);
     }
     // #endregion
 
@@ -625,7 +612,7 @@ export class Parser
             Utils.Logger.logDebug(`[CLOSE SCOPE] (${scope?.Node?.Name} | ${scope?.Node?.Detail} | start: ${scope?.Node?.Range.start.line}, end: ${scope?.Node?.Range.end.line}) dedented from ${poppedIndent} to ${currentDepth}`);
         }
 
-        // if (token.Range.end.character !== this.currentScope().Depth && this.prev().Type !== Models.TokenType.COMMENT && this.prev().Type !== Models.TokenType.UNKNOWN)
+        // if (token.Range.end.character !== this.currentScope().Depth && this.prev().Type !== Models.TokenType.UNKNOWN)
         // {
         //     this.pushDiagnostic(Models.ErrorCode.ERR_UNEXPECTED_TOKEN, token.Range, undefined, token.toString());
         // }
@@ -686,10 +673,10 @@ export class Parser
     {
         const arr: Models.Token[] = [];
         const peek = this.peek();
-    
+
         if (peek.Type !== Models.TokenType.MINUS && peek.Type !== Models.TokenType.NUMBER)
         {
-            return undefined
+            return undefined;
         }
 
         if (peek.Type === Models.TokenType.MINUS)
@@ -720,7 +707,7 @@ export class Parser
         while (lookahead < this.tokens.length - 1)
         {
             const tokenType = this.tokens[lookahead].Type;
-            if (tokenType === Models.TokenType.NEW_LINE || tokenType === Models.TokenType.TAB || tokenType === Models.TokenType.COMMENT)
+            if (tokenType === Models.TokenType.NEW_LINE || tokenType === Models.TokenType.TAB)
             {
                 lookahead++;
                 continue;

@@ -7,23 +7,16 @@ export class MenuNode extends Models.Node
     public IsNamed: boolean;
     public Options: Interfaces.IMenuEntry[] = [];
 
-    constructor(name: string, detail: string, range: lsps.Range, selectionRange: lsps.Range, kind: lsps.CompletionItemKind, symbolKind: lsps.SymbolKind, isNamed: boolean, location?: lsps.Location, documentation: string = "")
+    public constructor(name: string, detail: string, range: lsps.Range, selectionRange: lsps.Range, kind: lsps.CompletionItemKind, symbolKind: lsps.SymbolKind, isNamed: boolean, location?: lsps.Location, documentation: string = "")
     {
         super(name, detail, range, selectionRange, kind, symbolKind, location, documentation);
 
         this.IsNamed = isNamed;
     }
 
-    public addOption(option: Interfaces.IMenuEntry | Interfaces.IMenuEntry[]): void
+    public addOption(option: Interfaces.IMenuEntry): void
     {
-        if (Array.isArray(option))
-        {
-            this.Options.push(...option);
-        }
-        else
-        {
-            this.Options.push(option);
-        }
+        this.Options.push(option);
     }
 
     public override toDocumentSymbol(): lsps.DocumentSymbol
