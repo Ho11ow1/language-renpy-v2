@@ -156,17 +156,7 @@ export class Utility
             return;
         }
 
-        const docs = await vscode.workspace.findFiles(Common.RENPY_COMPILED_FORMAT_GLOB, null);
-        await Promise.all(
-            docs.map(async (doc): Promise<void> => {
-                await vscode.workspace.fs.delete(doc, {
-                    recursive: false,
-                    useTrash: true
-                });
-            })
-        );
-
-        Utils.Logger.logMessage(`Removed: (${docs.length}) rpyc files`);
+        await this.removeEntries((await vscode.workspace.findFiles(Common.RENPY_COMPILED_FORMAT_GLOB, null)).map((doc): string => doc.fsPath));
     }
 
     private static async deletePersistent(): Promise<void>
@@ -231,13 +221,17 @@ export class Utility
         const exe = path.join(Config.WorkspaceConfig.sdkPath, process.platform === "win32" ? "renpy.exe" : "renpy.sh");
         try
         {
-            cp.execFile(exe, [root.fsPath, "lint", ...Config.WorkspaceConfig.lintArgs], { cwd: Config.WorkspaceConfig.sdkPath }, (err: cp.ExecFileException | null, stdout: string, stderr: string): void => {
+            cp.execFile(exe, [root.fsPath, "lint", ...Config.WorkspaceConfig.lintArgs], { cwd: Config.WorkspaceConfig.sdkPath }, async (err: cp.ExecFileException | null, stdout: string, stderr: string): Promise<void> => {
                 if (err !== null)
                 {
                     Utils.Logger.logError(`Lint error: ${err.message}`);
                 }
 
-                vscode.workspace.fs.writeFile(vscode.Uri.joinPath(root, "lint.txt"), Buffer.from(`${stdout}${stderr}`.trim()));
+                await vscode.workspace.fs.writeFile(vscode.Uri.joinPath(root, "lint.txt"), Buffer.from(`${stdout}${stderr}`.trim()));
+
+                const doc = await vscode.workspace.openTextDocument(vscode.Uri.joinPath(root, "lint.txt"), { encoding: "utf-8" });
+
+                await vscode.window.showTextDocument(doc, vscode.ViewColumn.Beside, true);
 
                 Utils.Logger.logDebug("Finished & wrote Lint");
             });
@@ -309,7 +303,7 @@ export class Utility
             })
         );
 
-        Utils.Logger.logMessage(`Removed:${entries.length > 0 ? '\n' : ''}${entries.map((entry, idx): string => `${idx}: ${entry}`).join('\n')}`);
+        Utils.Logger.logMessage(`Removed: (${entries.length}) files`);
     }
 
     private static async confirm(options: string[], multipleChoice: boolean = false): Promise<boolean>
