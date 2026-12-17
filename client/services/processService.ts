@@ -43,19 +43,28 @@ export class ProcessService
         }
     }
 
-    public Stop(): void
+    public async Stop(): Promise<void>
     {
-        if (!this.process)
-        {
-            return;
-        }
+        return new Promise((resolve): void => {
+            if (!this.process)
+            {
+                resolve();
 
-        this.process.kill(this._killCommand);
+                return;
+            }
+
+            const sub = this.onProcessExit((): void => {
+                sub.dispose();
+                resolve();
+            });
+
+            this.process.kill(this._killCommand);
+        });
     }
 
-    public Reload(): void
+    public async Reload(): Promise<void>
     {
-        this.Stop();
+        await this.Stop();
         this.Spawn();
     }
 
@@ -67,11 +76,6 @@ export class ProcessService
     private OnClose(code: number | null, signal: NodeJS.Signals | null): void
     {
         Utils.Logger.logMessage(code !== null ? `Connection closed with code: ${code}` : `Connection closed via signal: ${signal ?? "unknown"}`);
-
-        if (code !== 0 || signal !== null)
-        {
-            Utils.Logger.logError("Connection terminated unexpectedly.");
-        }
 
         this.process = undefined;
         this.exitEmitter.fire();

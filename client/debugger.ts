@@ -154,13 +154,13 @@ export class DebugAdapter implements vscode.DebugAdapter
         }
     }
 
-    private onRestart(req: DebugProtocol.Request): void
+    private async onRestart(req: DebugProtocol.Request): Promise<void>
     {
         this.suppressExit = true;
 
         try
         {
-            this._processService.Reload();
+            await this._processService.Reload();
             this.sendResponse(req);
         }
         catch (ex)
@@ -173,9 +173,9 @@ export class DebugAdapter implements vscode.DebugAdapter
         }
     }
 
-    private onStop(req: DebugProtocol.Request): void
+    private async onStop(req: DebugProtocol.Request): Promise<void>
     {
-        this._processService.Stop();
+        await this._processService.Stop();
 
         this.sendResponse(req);
         this.sendTerminated();
