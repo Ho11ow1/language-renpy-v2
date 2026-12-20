@@ -1,15 +1,2 @@
-Known Issues:
-    - define rentale.style.color_accent_primary = "#E4348D"   # Expected identifier due to not handling scope yet (style)
-    - background rentale.style.color_bg_primary                 # Expected identifier due to not handling scope yet (style)
-    - define GI_Willow_Meet = rentale.GalleryItem(
-        name = "Willow_Meet",
-        label = "Label_Event_Library_1",
-        image = "images/RenTale/Gallery/Willow/Unlocked.png",
-    )                                                           # Expected identifier due to not handling scope yet (label)
-    - label: str,                                               # Expected identifier due to not handling scope yet (label)
-      if type(label) != str:                                    # Expected identifier due to not handling scope yet (label)
-        raise RenTaleTypeError(str, type(label))
-      if label not in renpy.get_all_labels():                   # Expected identifier due to not handling scope yet (label)
-        raise RenTaleArgumentException(f"Label '{label}' is not defined.")
-      self.label = label                                        # Expected identifier due to not handling scope yet (label)
-      renpy.call(self.label)                                    # Expected identifier due to not handling scope yet (label)
+- Convert singular parser checks for next token to ranges until new-line & only then do checks to massivly simplify logic & combine common behaviour
+- Convert parser into a static self resetting module to lower memory allocations, especially when it comes to large multi thousand line files
