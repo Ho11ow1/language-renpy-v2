@@ -30,7 +30,7 @@ export class Parser
 
     public static parseDocumentDeclarations(tokens: Models.Token[], document: TextDocument): void
     {
-        const parser = new Parser(tokens.filter((token: Models.Token) => token.Type !== Models.TokenType.COMMENT), document);
+        const parser = new Parser(tokens.filter((token: Models.Token): boolean => token.Type !== Models.TokenType.COMMENT), document);
 
         parser.pass1();
     }
@@ -139,7 +139,7 @@ export class Parser
         }
         this.checkNamingRule(name, Models.ScopeType.LABEL);
 
-        let params: param[] = [];
+        let params: Param[] = [];
         if (this.peek().Type === Models.TokenType.L_PAREN)
         {
             params = this.getParams();
@@ -195,7 +195,7 @@ export class Parser
         }
         this.checkNamingRule(name, Models.ScopeType.SCREEN);
 
-        let params: param[] = [];
+        let params: Param[] = [];
         if (this.peek().Type === Models.TokenType.L_PAREN)
         {
             params = this.getParams();
@@ -344,7 +344,7 @@ export class Parser
         }
         this.checkNamingRule(name, Models.ScopeType.TRANSFORM);
 
-        let params: param[] = [];
+        let params: Param[] = [];
         if (this.peek().Type === Models.TokenType.L_PAREN)
         {
             params = this.getParams();
@@ -419,7 +419,7 @@ export class Parser
         {
             this.pushDiagnostic(Models.ErrorCode.ERR_ASSIGNMENT_EXPECTED, assign.Range, undefined, "Expected value");
         }
-        
+
         // TODO: Create VariableNode for storage
 
         const txt = this.currentDocument.getText({
@@ -554,9 +554,9 @@ export class Parser
             return;
         }
 
-        
+
         // TODO: Create ClassNode
-        
+
         const first = this.getFirstIndentedToken();
         if (!first)
         {
@@ -624,6 +624,66 @@ export class Parser
     //  Handle no-indent labels too here later
     //
 
+    private getTokens(): DefinitionToken
+    {
+        const definition: DefinitionToken = {
+            Name: null,
+            OpenParen: null,
+            Args: [],
+            CloseParen: null,
+            Remaining: [],
+            Colon: null
+        };
+
+        if (this.peek().Type === Models.TokenType.IDENTIFIER)
+        {
+            definition.Name = this.advance();
+        }
+
+        if (this.peek().Type === Models.TokenType.L_PAREN)
+        {
+            definition.OpenParen = this.advance();
+
+            while (!this.isEOF() && this.peek().Type !== Models.TokenType.R_PAREN && this.peek().Type !== Models.TokenType.NEW_LINE)
+            {
+                const arg: ArgumentToken = {
+                    Name: this.advance(),
+                    Hint: [],
+                    Default: []
+                }
+
+                // TODO: Do the stuff that getArguments does but better because it's stupid
+
+               definition.Args.push(arg);
+            }
+
+            if (this.peek().Type === Models.TokenType.R_PAREN)
+            {
+                definition.CloseParen = this.advance();
+            }
+        }
+
+        if (this.peek().Type !== Models.TokenType.COLON)
+        {
+            while (!this.isEOF() && this.peek().Type !== Models.TokenType.COLON && this.peek().Type !== Models.TokenType.NEW_LINE)
+            {
+                definition.Remaining.push(this.advance());
+            }
+        }
+
+        if (this.peek().Type === Models.TokenType.COLON)
+        {
+            definition.Colon = this.advance();
+        }
+
+        return definition;
+    }
+
+    private verify(tokens: Array<Models.Token>, ...types: Array<Models.TokenType>): Array<boolean>
+    {
+        return types.map((type, idx) => tokens[idx].Type === type);
+    }
+
     private isInScope(kind: Models.ScopeType): boolean
     {
         return this.scopeStack.some((scope): boolean => scope.Kind === kind);
@@ -642,11 +702,6 @@ export class Parser
     private peek(): Models.Token
     {
         return this.tokens[this.current];
-    }
-
-    private peekNext(): Models.Token
-    {
-        return this.tokens[this.current + 1];
     }
 
     private prev(): Models.Token
@@ -723,7 +778,7 @@ export class Parser
         return undefined;
     }
 
-    private getParams(hintsAllowed: boolean = false): param[]
+    private getParams(hintsAllowed: boolean = false): Param[]
     {
         this.advance();
 
@@ -734,7 +789,7 @@ export class Parser
             return [];
         }
 
-        const paramArr: param[] = [];
+        const paramArr: Param[] = [];
         const tokenArr: Models.Token[] = [];
 
         let hasSeenDefault = false;
@@ -1217,9 +1272,29 @@ export class Parser
     // #endregion
 }
 
-export interface param
+interface Param
 {
     RValue: { hasDefault: boolean, value: string };
     typeHint: string;
     token: Models.Token;
+}
+
+interface ArgumentToken
+{
+    Name: Models.Token;
+
+    Hint: Array<Models.Token>;
+    Default: Array<Models.Token>;
+}
+
+interface DefinitionToken
+{
+    Name: Models.Token | null;
+
+    OpenParen: Models.Token | null;
+    Args: Array<ArgumentToken>;
+    CloseParen: Models.Token | null;
+
+    Remaining: Array<Models.Token>;
+    Colon: Models.Token | null;
 }
